@@ -24,7 +24,7 @@ exception when others then
 end;
 $$;
 
-create or replace function public.importer_historik(data jsonb)
+create or replace function public.importer_historik(data jsonb, erstat boolean default false)
 returns json language plpgsql security definer set search_path = public as $$
 declare
   spillere constant text[] := array['Peter', 'Bjørn', 'Kirk', 'Wehner'];
@@ -57,7 +57,11 @@ begin
     raise exception 'Importen skal være en liste af kortaftener';
   end if;
   if exists (select 1 from aftener where importeret) then
-    raise exception 'Historikken er allerede importeret';
+    if not erstat then
+      raise exception 'Historikken er allerede importeret';
+    end if;
+    -- Erstat: kun de importerede aftener slettes. Aftener spillet i den nye app bliver.
+    delete from aftener where importeret;
   end if;
 
   -- Ældste aften først, så id'erne følger tiden
@@ -146,11 +150,12 @@ begin
 end;
 $$;
 
-revoke all on function public.importer_historik(jsonb) from public, anon;
-grant execute on function public.importer_historik(jsonb) to authenticated;
+revoke all on function public.importer_historik(jsonb, boolean) from public, anon;
+grant execute on function public.importer_historik(jsonb, boolean) to authenticated;
 
 -- Importér nu fra den gamle app, hvis dens tabel findes i denne database.
--- Ellers kan administrator importere en JSON-backup fra den gamle app i appen.
+-- Ellers (eller hvis tabellen ikke er helt opdateret) kan administrator importere
+-- en JSON-backup fra den gamle app i appen. Den erstatter så den importerede historik.
 do $$
 declare
   kilde jsonb;

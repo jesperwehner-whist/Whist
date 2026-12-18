@@ -149,7 +149,7 @@ export async function saetEmail(formData: FormData) {
   revalidatePath("/spillere");
 }
 
-export async function importer(tekst: string): Promise<Svar> {
+export async function importer(tekst: string, erstat = false): Promise<Svar> {
   const { supabase, mig } = await spiller();
   if (!mig?.er_admin) return { fejl: "Kun administrator kan importere." };
   let data: unknown;
@@ -159,7 +159,7 @@ export async function importer(tekst: string): Promise<Svar> {
     return { fejl: "Filen er ikke en JSON-backup fra den gamle app." };
   }
   if (!Array.isArray(data)) return { fejl: "Filen er ikke en JSON-backup fra den gamle app." };
-  const { data: svar, error } = await supabase.rpc("importer_historik", { data });
+  const { data: svar, error } = await supabase.rpc("importer_historik", { data, erstat });
   if (error) return { fejl: error.message };
   const r = svar as { aftener: number; runder: number; regnet_ud: number; ikke_nul: number };
   opdater();

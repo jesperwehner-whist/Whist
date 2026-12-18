@@ -1,0 +1,63 @@
+name: Tjek forbindelse
+# Tjekker, at GitHub kan nå Supabase, uden at ændre noget i databasen.
+# Køres manuelt under fanen Actions – eller når filen .github/tjek-forbindelse ændres.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/tjek-forbindelse', '.github/workflows/forbindelse.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  tjek:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Tjek (kun læsning)
+        id: tjek
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            echo "## Forbindelsestjek $(date -u +%Y-%m-%dT%H:%M:%SZ) – commit ${GITHUB_SHA::7}"
+            for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+              if [ -n "${!v}" ]; then echo "secret $v: sat"; else echo "secret $v: MANGLER"; fi
+            done
+            supabase link --project-ref "$SUPABASE_PROJECT_ID" 2>&1
+            echo "### Migrationer (lokalt / i databasen)"
+            supabase migration list --linked 2>&1
+            echo "### Den gamle apps tabel"
+            KEY=$(supabase projects api-keys --project-ref "$SUPABASE_PROJECT_ID" -o json 2>/dev/null \
+              | jq -r '[.[] | select(.type == "publishable" or .name == "anon")][0].api_key')
+            curl -s "https://$SUPABASE_PROJECT_ID.supabase.co/rest/v1/sessions?select=updated_at,data&id=eq.1" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+              | jq -r '.[0] | "senest gemt: \(.updated_at)\naftener: \(.data | length)\nnyeste aften: \(.data | map(select(.season != null)) | max_by([.season, .eveningNum]) | "sæson \(.season), aften \(.eveningNum), \(.date)")"' 2>&1 \
+              || echo "kunne ikke læse sessions"
+            echo "RESULTAT: OK"
+          } | tee /tmp/log.txt
+
+      - name: Gem log til branch ci-logs (så Claude kan læse den)
+        if: always()
+        shell: bash
+        run: |
+          [ -f /tmp/log.txt ] || echo "Ingen log – trinnet startede ikke." > /tmp/log.txt
+          if [ "${{ steps.tjek.outcome }}" != "success" ]; then echo "RESULTAT: FEJL" >> /tmp/log.txt; fi
+          sed -i -E 's/(sbp_|sb_secret_|sb_publishable_|eyJ)[A-Za-z0-9._-]+/[skjult]/g' /tmp/log.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git fetch origin ci-logs --depth=1 && git checkout ci-logs || git checkout --orphan ci-logs
+          git rm -rq --cached . 2>/dev/null || true
+          cp /tmp/log.txt forbindelse-seneste.txt
+          git add forbindelse-seneste.txt
+          git commit -m "Forbindelsestjek ${GITHUB_SHA::7}" || true
+          git push origin ci-logs

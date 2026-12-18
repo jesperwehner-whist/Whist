@@ -63,14 +63,16 @@ async function SpillereIndhold() {
           <AdgangskodeForm />
         </Kort>
 
-        {mig.er_admin && !importerede && (
+        {mig.er_admin && (
           <Kort>
             <h2 className="mb-1 font-semibold">Importér historikken</h2>
             <p className="mb-3 text-sm text-stone-500">
-              Vælg JSON-backuppen fra den gamle app (knappen “Download backup” under Historik dér). Pointene bevares, som de står.
-              Det kan kun gøres én gang.
+              {importerede
+                ? `Der er ${importerede} importerede aftener. Har den gamle app nyere aftener, kan du importere en ny backup, som erstatter dem.`
+                : "Vælg JSON-backuppen fra den gamle app."}{" "}
+              Backuppen hentes med knappen “Download backup” under Historik i den gamle app. Pointene bevares, som de står.
             </p>
-            <Import />
+            <Import importerede={importerede ?? 0} />
           </Kort>
         )}
       </div>

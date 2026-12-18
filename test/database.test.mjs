@@ -280,3 +280,26 @@ test("login og adgang: spillere, administrator og fremmede", async () => {
   await som(db, jesper, (tx) => tx.query(`delete from aftener where id = $1`, [aften]));
   assert.equal((await db.query(`select count(*)::int n from runder where aften_id = $1`, [aften])).rows[0].n, 0);
 });
+
+test("administrator kan erstatte den importerede historik med en nyere backup", async () => {
+  const db = await nyDatabase({ sessions: HISTORIK.slice(0, 3) });
+  const jesper = await bruger(db, "00000000-0000-0000-0000-000000000001", "jesper@eksempel.dk");
+  const peter = await bruger(db, "00000000-0000-0000-0000-000000000002", "peter@eksempel.dk");
+  await som(db, jesper, (tx) => tx.query(`select public.min_spiller()`));
+  await som(db, jesper, (tx) => tx.query(`update spillere set email = 'peter@eksempel.dk' where navn = 'Peter'`));
+  await som(db, peter, (tx) => tx.query(`select public.min_spiller()`));
+  // En aften spillet i den nye app
+  await som(db, peter, (tx) => tx.query(`insert into aftener (saeson, nr) values (12, 1)`));
+
+  const antal = async () => (await db.query(`select count(*) filter (where importeret)::int i, count(*) filter (where not importeret)::int n from aftener`)).rows[0];
+  assert.deepEqual(await antal(), { i: 3, n: 1 });
+
+  // Uden "erstat" afvises en ny import
+  await fejler(som(db, jesper, (tx) => tx.query(`select public.importer_historik($1)`, [JSON.stringify(HISTORIK)])), "allerede importeret");
+  // Peter må ikke importere
+  await fejler(som(db, peter, (tx) => tx.query(`select public.importer_historik($1, true)`, [JSON.stringify(HISTORIK)])), "administrator");
+
+  const svar = (await som(db, jesper, (tx) => tx.query(`select public.importer_historik($1, true) s`, [JSON.stringify(HISTORIK)]))).rows[0].s;
+  assert.equal(svar.aftener, 80);
+  assert.deepEqual(await antal(), { i: 80, n: 1 });
+});

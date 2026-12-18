@@ -1,0 +1,30 @@
+name: Hold databasen vågen
+# Gratis Supabase-projekter sættes på pause efter en uge uden brug.
+# Der kan gå længere mellem kortaftenerne, så databasen "prikkes" hver tredje dag.
+on:
+  schedule:
+    - cron: '17 4 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  prik:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Forespørgsel mod databasen og API'et
+        shell: bash
+        run: |
+          mkdir -p /tmp/p && cd /tmp/p && supabase init --force >/dev/null 2>&1 || true
+          supabase link --project-ref "$SUPABASE_PROJECT_ID" >/dev/null 2>&1
+          supabase inspect db table-stats --linked >/dev/null 2>&1 && echo "database: svarede"
+          KEY=$(supabase projects api-keys --project-ref "$SUPABASE_PROJECT_ID" -o json 2>/dev/null \
+            | jq -r '[.[] | select(.type == "publishable" or .name == "anon")][0].api_key')
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/rest/v1/spillere?select=navn&limit=1" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "api: $code"
