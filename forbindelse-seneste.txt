@@ -1,2 +1,7 @@
-Ingen log – trinnet startede ikke.
+## Forbindelsestjek 2026-12-18T22:40:49Z – commit 9b189b4
+secret SUPABASE_ACCESS_TOKEN: MANGLER
+secret SUPABASE_DB_PASSWORD: MANGLER
+secret SUPABASE_PROJECT_ID: MANGLER
+Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable.
+Try rerunning the command with --debug to troubleshoot the error.
 RESULTAT: FEJL
