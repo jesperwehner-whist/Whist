@@ -66,11 +66,21 @@ async function HjemIndhold() {
     .returns<{ id: number }[]>();
   const ids = (afsluttede ?? []).map((a) => a.id);
   const { data: ap } = ids.length
-    ? await supabase.from("aften_point").select("aften_id, navn, point").in("aften_id", ids).returns<{ aften_id: number; navn: string; point: number }[]>()
+    ? await supabase
+        .from("aften_point")
+        .select("aften_id, navn, point, meldinger")
+        .in("aften_id", ids)
+        .returns<{ aften_id: number; navn: string; point: number; meldinger: number }[]>()
     : { data: [] };
   const pr = new Map<number, Record<string, number>>();
-  for (const r of ap ?? []) pr.set(r.aften_id, { ...(pr.get(r.aften_id) ?? {}), [r.navn]: r.point });
-  const stilling = ids.length ? sæsonstilling(ids.map((id) => ({ point: pr.get(id) ?? {} })), spillere) : [];
+  const md = new Map<number, Record<string, number>>();
+  for (const r of ap ?? []) {
+    pr.set(r.aften_id, { ...(pr.get(r.aften_id) ?? {}), [r.navn]: r.point });
+    md.set(r.aften_id, { ...(md.get(r.aften_id) ?? {}), [r.navn]: r.meldinger });
+  }
+  const stilling = ids.length
+    ? sæsonstilling(ids.map((id) => ({ point: pr.get(id) ?? {}, meldinger: md.get(id) ?? {} })), spillere)
+    : [];
   const aftenerISaeson = ids.length;
   const iDag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" });
 

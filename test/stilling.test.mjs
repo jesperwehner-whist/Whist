@@ -21,6 +21,20 @@ test("lige point på en aften giver samme placering, som Excels RANK", () => {
   assert.deepEqual(aftenensSæsonpoint(p(0, 0, 0, 0)), p(4, 4, 4, 4));
 });
 
+test("lige point på en aften afgøres af flest meldinger", () => {
+  // Bjørn og Kirk har begge 0 point; Kirk har meldt 5 gange, Bjørn 3 gange
+  const m = p(4, 3, 5, 2);
+  assert.deepEqual(placeringer(p(200, 0, 0, -200), m), p(1, 3, 2, 4));
+  assert.deepEqual(aftenensSæsonpoint(p(200, 0, 0, -200), m), p(4, 2, 3, 1));
+  // Lige point og lige mange meldinger: de deler placeringen
+  assert.deepEqual(aftenensSæsonpoint(p(200, 0, 0, -200), p(1, 4, 4, 1)), p(4, 3, 3, 1));
+  // Meldinger betyder kun noget ved lige point
+  assert.deepEqual(aftenensSæsonpoint(p(300, 100, -100, -300), p(0, 9, 9, 9)), p(4, 3, 2, 1));
+  // Sæsonstillingen bruger meldingerne
+  const st = sæsonstilling([{ point: p(200, 0, 0, -200), meldinger: m }], S);
+  assert.deepEqual(st.map((r) => [r.navn, r.saesonpoint, r.sejre]), [["Peter", 4, 1], ["Kirk", 3, 0], ["Bjørn", 2, 0], ["Wehner", 1, 0]]);
+});
+
 test("sæsonen afgøres af sæsonpoint, så af flest sejre, så af point", () => {
   const aftener = [
     { point: p(500, 100, -200, -400) }, // Peter 4, Bjørn 3, Kirk 2, Wehner 1

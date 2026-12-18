@@ -148,8 +148,11 @@ create trigger vogt_aften before insert or update on public.aftener
 -- ---------------------------------------------------------------
 -- Stilling (views kører med brugerens egne rettigheder)
 -- ---------------------------------------------------------------
+-- meldinger: antal runder, hvor spilleren var melder (i sol-spil tæller alle meldere).
+-- Bruges, når to har lige mange point på en aften: flest meldinger giver bedste placering.
 create view public.aften_point with (security_invoker = true) as
-select r.aften_id, p.key as navn, sum((p.value::text)::numeric)::int as point, count(*)::int as runder
+select r.aften_id, p.key as navn, sum((p.value::text)::numeric)::int as point, count(*)::int as runder,
+       (count(*) filter (where r.melder = p.key or p.key = any (coalesce(r.meldere, '{}'))))::int as meldinger
 from public.runder r
 cross join lateral jsonb_each(r.point) as p
 group by r.aften_id, p.key;

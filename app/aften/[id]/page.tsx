@@ -39,8 +39,12 @@ async function AftenIndhold({ params }: { params: Promise<{ id: string }> }) {
   const total = lægSammen(alle);
   const kanRette = !aften.afsluttet || mig.er_admin;
   const titel = aften.saeson ? `Sæson ${aften.saeson}, aften ${aften.nr}` : (aften.dato_tekst ?? "Kortaften");
-  const rangering = [...spillere].sort((a, b) => total[b] - total[a]);
-  const sp = aftenensSæsonpoint(total);
+  // Ved lige point afgør flest meldinger (melder; i sol-spil alle meldere)
+  const meldinger = Object.fromEntries(
+    spillere.map((s) => [s, alle.filter((r) => r.melder === s || r.meldere?.includes(s)).length]),
+  );
+  const sp = aftenensSæsonpoint(total, meldinger);
+  const rangering = [...spillere].sort((a, b) => total[b] - total[a] || meldinger[b] - meldinger[a]);
 
   return (
     <Side titel={titel} tilbage={aften.afsluttet ? "/historik" : "/"}>

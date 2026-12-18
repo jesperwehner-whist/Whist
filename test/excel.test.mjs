@@ -76,6 +76,14 @@ test("arket læses og importeres med vært, dato og point uændret", async () =>
   assert.deepEqual(runder[2].meldere, ["Kirk", "Wehner"]);
   assert.deepEqual(runder[2].point, { Peter: 0, Bjørn: 0, Kirk: 180, Wehner: -180 });
   assert.equal(runder[4].makker, "selv");
+
+  // Meldinger pr. spiller på aftenen (bruges ved lige point)
+  const m = (await db.query(
+    `select ap.navn, ap.meldinger from aften_point ap join aftener a on a.id = ap.aften_id where a.saeson = 11 order by ap.navn`,
+  )).rows;
+  assert.deepEqual(m, [
+    { navn: "Bjørn", meldinger: 1 }, { navn: "Kirk", meldinger: 2 }, { navn: "Peter", meldinger: 0 }, { navn: "Wehner", meldinger: 2 },
+  ]);
 });
 
 test("et ark uden fanen Historik afvises med en forklaring", async () => {

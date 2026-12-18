@@ -7,7 +7,7 @@ import { sæsonstilling, type StillingRaekke } from "@/lib/stilling.mjs";
 import { Kort, Side } from "@/components/Side";
 
 type Aften = { id: number; saeson: number | null; nr: number | null; dato: string | null; dato_tekst: string | null; vaert: string | null; afsluttet: boolean };
-type AftenPoint = { aften_id: number; navn: string; point: number; runder: number };
+type AftenPoint = { aften_id: number; navn: string; point: number; runder: number; meldinger: number };
 
 async function HistorikIndhold() {
   const { supabase, mig } = await kraevSpiller();
@@ -20,13 +20,15 @@ async function HistorikIndhold() {
       .order("saeson", { ascending: false, nullsFirst: false })
       .order("nr", { ascending: false })
       .returns<Aften[]>(),
-    supabase.from("aften_point").select("aften_id, navn, point, runder").returns<AftenPoint[]>(),
+    supabase.from("aften_point").select("aften_id, navn, point, runder, meldinger").returns<AftenPoint[]>(),
   ]);
 
   const pr = new Map<number, Record<string, number>>();
   const runder = new Map<number, number>();
+  const md = new Map<number, Record<string, number>>();
   for (const p of point ?? []) {
     pr.set(p.aften_id, { ...(pr.get(p.aften_id) ?? {}), [p.navn]: p.point });
+    md.set(p.aften_id, { ...(md.get(p.aften_id) ?? {}), [p.navn]: p.meldinger });
     runder.set(p.aften_id, p.runder);
   }
   const saesoner = [...new Set((aftener ?? []).map((a) => a.saeson))];
@@ -34,7 +36,7 @@ async function HistorikIndhold() {
   const stillinger = new Map<number | null, StillingRaekke[]>();
   for (const saeson of saesoner) {
     const afsluttede = (aftener ?? []).filter((a) => a.saeson === saeson && a.afsluttet);
-    if (afsluttede.length) stillinger.set(saeson, sæsonstilling(afsluttede.map((a) => ({ point: pr.get(a.id) ?? {} })), spillere));
+    if (afsluttede.length) stillinger.set(saeson, sæsonstilling(afsluttede.map((a) => ({ point: pr.get(a.id) ?? {}, meldinger: md.get(a.id) ?? {} })), spillere));
   }
   // Alle tider: point lagt sammen, sejre og vundne sæsoner (en igangværende sæson tæller ikke som vundet)
   const nyeste = saesoner.find((x) => x !== null) ?? null;
