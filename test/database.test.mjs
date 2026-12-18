@@ -23,16 +23,13 @@ const RETTIGHEDER = `
   grant usage, select on all sequences in schema public to anon, authenticated;
 `;
 
-async function nyDatabase({ sessions } = {}) {
+async function nyDatabase({ historik } = {}) {
   const db = new PGlite();
   await db.exec(SUPABASE);
-  if (sessions) {
-    await db.exec(`create table public.sessions (id int primary key, data jsonb, updated_at timestamptz);`);
-    await db.query(`insert into public.sessions (id, data) values (1, $1)`, [JSON.stringify(sessions)]);
-  }
   const filer = readdirSync(MAPPE).filter((f) => f.endsWith(".sql")).sort();
   for (const f of filer) await db.exec(readFileSync(new URL(f, MAPPE), "utf8"));
   await db.exec(RETTIGHEDER);
+  if (historik) await db.query(`select public.importer_historik($1)`, [JSON.stringify(historik)]);
   return db;
 }
 
@@ -122,8 +119,8 @@ test("databasen afviser de samme ugyldige runder som appen", async () => {
 // Import af historikken
 // ---------------------------------------------------------------
 
-test("hele historikken importeres uændret fra den gamle app", async () => {
-  const db = await nyDatabase({ sessions: HISTORIK });
+test("hele historikken importeres uændret", async () => {
+  const db = await nyDatabase({ historik: HISTORIK });
   const tal = (await db.query(`select (select count(*)::int from aftener) a, (select count(*)::int from runder) r`)).rows[0];
   assert.deepEqual(tal, { a: 80, r: 1841 });
 
@@ -167,7 +164,7 @@ test("runder, som den gamle app regnede ud uden at gemme point, regnes ud med de
       ],
     },
   ];
-  const db = await nyDatabase({ sessions });
+  const db = await nyDatabase({ historik: sessions });
   const { rows } = await db.query(`select nr, point, rettelse is not null as regnet from runder order by nr`);
   assert.deepEqual(rows[0].point, { Peter: -60, Bjørn: -60, Kirk: 180, Wehner: -60 });
   assert.deepEqual(rows[1].point, { Peter: 0, Bjørn: 0, Kirk: 180, Wehner: -180 });
@@ -176,7 +173,7 @@ test("runder, som den gamle app regnede ud uden at gemme point, regnes ud med de
   assert.deepEqual(rows.map((r) => r.regnet), [true, true, true, false]);
 });
 
-test("uden gammel tabel importeres intet ved opstart", async () => {
+test("migrationerne importerer intet af sig selv", async () => {
   const db = await nyDatabase();
   assert.equal((await db.query(`select count(*)::int n from aftener`)).rows[0].n, 0);
 });
@@ -186,7 +183,7 @@ test("uden gammel tabel importeres intet ved opstart", async () => {
 // ---------------------------------------------------------------
 
 test("login og adgang: spillere, administrator og fremmede", async () => {
-  const db = await nyDatabase({ sessions: HISTORIK.slice(0, 2) });
+  const db = await nyDatabase({ historik: HISTORIK.slice(0, 2) });
   const jesper = await bruger(db, "00000000-0000-0000-0000-000000000001", "jesper@eksempel.dk");
   const peter = await bruger(db, "00000000-0000-0000-0000-000000000002", "peter@eksempel.dk");
   const fremmed = await bruger(db, "00000000-0000-0000-0000-000000000003", "fremmed@eksempel.dk");
@@ -282,7 +279,7 @@ test("login og adgang: spillere, administrator og fremmede", async () => {
 });
 
 test("administrator kan erstatte den importerede historik med en nyere backup", async () => {
-  const db = await nyDatabase({ sessions: HISTORIK.slice(0, 3) });
+  const db = await nyDatabase({ historik: HISTORIK.slice(0, 3) });
   const jesper = await bruger(db, "00000000-0000-0000-0000-000000000001", "jesper@eksempel.dk");
   const peter = await bruger(db, "00000000-0000-0000-0000-000000000002", "peter@eksempel.dk");
   await som(db, jesper, (tx) => tx.query(`select public.min_spiller()`));

@@ -53,6 +53,7 @@ create table public.aftener (
   nr int check (nr > 0),
   dato date,
   dato_tekst text, -- datoen som den stod i den gamle app, fx "Sæson 9, aften 2"
+  vaert text references public.spillere(navn), -- hvem der holdt aftenen ("Arena" i Excel-arket)
   afsluttet boolean not null default false,
   importeret boolean not null default false,
   oprettet timestamptz not null default now(),

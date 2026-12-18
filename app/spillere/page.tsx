@@ -68,9 +68,9 @@ async function SpillereIndhold() {
             <h2 className="mb-1 font-semibold">Importér historikken</h2>
             <p className="mb-3 text-sm text-stone-500">
               {importerede
-                ? `Der er ${importerede} importerede aftener. Har den gamle app nyere aftener, kan du importere en ny backup, som erstatter dem.`
-                : "Vælg JSON-backuppen fra den gamle app."}{" "}
-              Backuppen hentes med knappen “Download backup” under Historik i den gamle app. Pointene bevares, som de står.
+                ? `Der er ${importerede} importerede aftener. Vælger du en nyere udgave af Excel-arket, erstatter den dem.`
+                : "Vælg dit Excel-ark (.xlsx). Appen læser fanen Historik."}{" "}
+              Pointene i arket bruges, som de står. En JSON-backup fra den gamle app kan også bruges.
             </p>
             <Import importerede={importerede ?? 0} />
           </Kort>

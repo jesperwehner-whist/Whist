@@ -6,7 +6,7 @@ import { felt, knap, knapLys, Kort, Side } from "@/components/Side";
 import { fortegn, spillere, visDato } from "@/lib/runde";
 import { logUd, startAften } from "./actions";
 
-type Aften = { id: number; saeson: number | null; nr: number | null; dato: string | null; dato_tekst: string | null };
+type Aften = { id: number; saeson: number | null; nr: number | null; dato: string | null; dato_tekst: string | null; vaert: string | null };
 type Stilling = { saeson: number; navn: string; point: number; aftener: number };
 
 const medalje = ["🥇", "🥈", "🥉", ""];
@@ -41,14 +41,14 @@ async function HjemIndhold() {
   const [{ data: aaben }, { data: nyeste }] = await Promise.all([
     supabase
       .from("aftener")
-      .select("id, saeson, nr, dato, dato_tekst")
+      .select("id, saeson, nr, dato, dato_tekst, vaert")
       .eq("afsluttet", false)
       .order("oprettet", { ascending: false })
       .limit(1)
       .maybeSingle<Aften>(),
     supabase
       .from("aftener")
-      .select("id, saeson, nr, dato, dato_tekst")
+      .select("id, saeson, nr, dato, dato_tekst, vaert")
       .not("saeson", "is", null)
       .order("saeson", { ascending: false })
       .order("nr", { ascending: false })
@@ -80,7 +80,10 @@ async function HjemIndhold() {
             <h2 className="mt-2 text-2xl font-semibold">
               Sæson {aaben.saeson}, aften {aaben.nr}
             </h2>
-            <p className="mt-1 text-emerald-100/80">{visDato(aaben.dato, aaben.dato_tekst)}</p>
+            <p className="mt-1 text-emerald-100/80">
+              {visDato(aaben.dato, aaben.dato_tekst)}
+              {aaben.vaert && ` · hos ${aaben.vaert}`}
+            </p>
             <p className="mt-5 rounded-xl bg-white px-4 py-3 text-center font-semibold text-emerald-900">
               Fortsæt aftenen ›
             </p>
@@ -108,10 +111,23 @@ async function HjemIndhold() {
                 />
               </label>
             </div>
-            <label className="block">
-              <span className="mb-1 block text-sm text-stone-600">Dato</span>
-              <input name="dato" type="date" defaultValue={iDag} className={felt} />
-            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-sm text-stone-600">Dato</span>
+                <input name="dato" type="date" defaultValue={iDag} className={felt} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm text-stone-600">Vært</span>
+                <select name="vaert" defaultValue="" className={felt}>
+                  <option value="">–</option>
+                  {spillere.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <button className={knap}>Start aftenen</button>
           </form>
         </Kort>

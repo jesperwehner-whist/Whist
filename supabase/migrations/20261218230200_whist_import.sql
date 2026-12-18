@@ -1,5 +1,6 @@
--- Import af historikken fra den gamle app.
--- Den gamle app gemte alt som én JSON-liste i tabellen sessions (række 1).
+-- Import af historikken.
+-- Facit er Jespers Excel-ark (fanen Historik). Appen læser arket og sender det hertil
+-- i samme form som den gamle apps JSON-backup, som også kan importeres.
 -- Pointene er facit: de gemte point bevares uændret.
 -- Runder, hvor den gamle app regnede pointene ud automatisk (og ikke gemte dem),
 -- regnes ud med de godkendte regler og får en note i "rettelse".
@@ -10,6 +11,9 @@ declare
   m text[];
   maaned int;
 begin
+  if coalesce(t, '') ~ '^\d{4}-\d{2}-\d{2}$' then
+    return t::date;
+  end if;
   m := regexp_match(coalesce(t, ''), '^\s*(\d{1,2})\.\s*([a-zæøå]+)\s+(\d{4})\s*$', 'i');
   if m is null then return null; end if;
   maaned := array_position(
@@ -69,12 +73,13 @@ begin
     select e from jsonb_array_elements(data) e
     order by (e ->> 'season')::int nulls first, (e ->> 'eveningNum')::int nulls first, (e ->> 'id')::numeric
   loop
-    insert into aftener (saeson, nr, dato, dato_tekst, afsluttet, importeret)
+    insert into aftener (saeson, nr, dato, dato_tekst, vaert, afsluttet, importeret)
     values (
       nullif(s ->> 'season', '')::int,
       nullif(s ->> 'eveningNum', '')::int,
       public.dansk_dato(s ->> 'date'),
-      s ->> 'date',
+      nullif(s ->> 'date', ''),
+      case when s ->> 'arena' = any (spillere) then s ->> 'arena' end,
       true,
       true
     )
@@ -152,25 +157,3 @@ $$;
 
 revoke all on function public.importer_historik(jsonb, boolean) from public, anon;
 grant execute on function public.importer_historik(jsonb, boolean) to authenticated;
-
--- Importér nu fra den gamle app, hvis dens tabel findes i denne database.
--- Ellers (eller hvis tabellen ikke er helt opdateret) kan administrator importere
--- en JSON-backup fra den gamle app i appen. Den erstatter så den importerede historik.
-do $$
-declare
-  kilde jsonb;
-  resultat json;
-begin
-  if to_regclass('public.sessions') is null then
-    raise notice 'Ingen gammel sessions-tabel. Historikken importeres fra appen.';
-    return;
-  end if;
-  execute 'select data from public.sessions where id = 1' into kilde;
-  if kilde is null then
-    raise notice 'Sessions-tabellen er tom. Historikken importeres fra appen.';
-    return;
-  end if;
-  resultat := public.importer_historik(kilde);
-  raise notice 'Import: %', resultat;
-end;
-$$;

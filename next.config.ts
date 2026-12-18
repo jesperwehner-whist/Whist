@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BYGGE_ID: (process.env.VERCEL_GIT_COMMIT_SHA ?? "lokal").slice(0, 7),
   },
   partialPrefetching: true,
+  experimental: {
+    // Excel-arket med hele historikken skal kunne uploades
+    serverActions: { bodySizeLimit: "5mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

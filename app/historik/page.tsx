@@ -5,7 +5,7 @@ import { kraevSpiller } from "@/lib/spiller";
 import { fortegn, spillere, visDato } from "@/lib/runde";
 import { Kort, Side } from "@/components/Side";
 
-type Aften = { id: number; saeson: number | null; nr: number | null; dato: string | null; dato_tekst: string | null; afsluttet: boolean };
+type Aften = { id: number; saeson: number | null; nr: number | null; dato: string | null; dato_tekst: string | null; vaert: string | null; afsluttet: boolean };
 type AftenPoint = { aften_id: number; navn: string; point: number; runder: number };
 type Stilling = { saeson: number; navn: string; point: number; aftener: number };
 
@@ -16,7 +16,7 @@ async function HistorikIndhold() {
   const [{ data: aftener }, { data: point }, { data: stilling }] = await Promise.all([
     supabase
       .from("aftener")
-      .select("id, saeson, nr, dato, dato_tekst, afsluttet")
+      .select("id, saeson, nr, dato, dato_tekst, vaert, afsluttet")
       .order("saeson", { ascending: false, nullsFirst: false })
       .order("nr", { ascending: false })
       .returns<Aften[]>(),
@@ -83,6 +83,7 @@ async function HistorikIndhold() {
                           </span>
                           <span className="block truncate text-sm text-stone-500">
                             {visDato(a.dato, a.dato_tekst?.startsWith("Sæson") ? null : a.dato_tekst)}
+                            {a.vaert ? ` · hos ${a.vaert}` : ""}
                             {runder.get(a.id) ? ` · ${runder.get(a.id)} runder` : ""}
                           </span>
                         </span>

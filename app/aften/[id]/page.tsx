@@ -12,6 +12,7 @@ type Aften = {
   nr: number | null;
   dato: string | null;
   dato_tekst: string | null;
+  vaert: string | null;
   afsluttet: boolean;
   importeret: boolean;
 };
@@ -26,7 +27,7 @@ async function AftenIndhold({ params }: { params: Promise<{ id: string }> }) {
   const [{ data: aften }, { data: runder }] = await Promise.all([
     supabase
       .from("aftener")
-      .select("id, saeson, nr, dato, dato_tekst, afsluttet, importeret")
+      .select("id, saeson, nr, dato, dato_tekst, vaert, afsluttet, importeret")
       .eq("id", aftenId)
       .maybeSingle<Aften>(),
     supabase.from("runder").select(rundeFelter).eq("aften_id", aftenId).order("nr").returns<Runde[]>(),
@@ -43,6 +44,7 @@ async function AftenIndhold({ params }: { params: Promise<{ id: string }> }) {
     <Side titel={titel} tilbage={aften.afsluttet ? "/historik" : "/"}>
       <p className="-mt-4 mb-4 text-stone-500">
         {visDato(aften.dato, aften.saeson ? (aften.dato_tekst?.startsWith("Sæson") ? null : aften.dato_tekst) : null)}
+        {aften.vaert && ` · hos ${aften.vaert}`}
         {aften.afsluttet && " · afsluttet"}
       </p>
 

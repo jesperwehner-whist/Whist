@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { kraevSpiller } from "@/lib/spiller";
 import { erSol, udregn, type Spiltype } from "@/lib/runde";
 import { SPILLERE as spillere } from "@/lib/point.mjs";
+import { læsExcel } from "@/lib/excel.mjs";
 
 type Svar = { fejl?: string; ok?: string };
 
@@ -33,10 +34,16 @@ export async function startAften(formData: FormData) {
   const saeson = Number(formData.get("saeson"));
   const nr = Number(formData.get("nr"));
   const dato = String(formData.get("dato") ?? "");
+  const vaert = String(formData.get("vaert") ?? "");
   if (!Number.isInteger(saeson) || saeson < 1 || !Number.isInteger(nr) || nr < 1) redirect("/");
   const { data, error } = await supabase
     .from("aftener")
-    .insert({ saeson, nr, dato: /^\d{4}-\d{2}-\d{2}$/.test(dato) ? dato : null })
+    .insert({
+      saeson,
+      nr,
+      dato: /^\d{4}-\d{2}-\d{2}$/.test(dato) ? dato : null,
+      vaert: spillere.includes(vaert) ? vaert : null,
+    })
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "Aftenen kunne ikke oprettes");
@@ -149,21 +156,41 @@ export async function saetEmail(formData: FormData) {
   revalidatePath("/spillere");
 }
 
-export async function importer(tekst: string, erstat = false): Promise<Svar> {
+/** Importér historikken fra Jespers Excel-ark (.xlsx) eller den gamle apps JSON-backup. */
+export async function importerFil(formData: FormData): Promise<Svar> {
   const { supabase, mig } = await spiller();
   if (!mig?.er_admin) return { fejl: "Kun administrator kan importere." };
+  const fil = formData.get("fil");
+  const erstat = formData.get("erstat") === "ja";
+  if (!(fil instanceof File) || fil.size === 0) return { fejl: "Vælg en fil." };
+
   let data: unknown;
-  try {
-    data = JSON.parse(tekst.replace(/^\uFEFF/, ""));
-  } catch {
-    return { fejl: "Filen er ikke en JSON-backup fra den gamle app." };
+  let advarsler: string[] = [];
+  if (fil.name.toLowerCase().endsWith(".xlsx")) {
+    try {
+      const læst = await læsExcel(await fil.arrayBuffer());
+      data = læst.aftener;
+      advarsler = læst.advarsler;
+    } catch (e) {
+      return { fejl: e instanceof Error ? e.message : "Arket kunne ikke læses." };
+    }
+  } else {
+    try {
+      data = JSON.parse((await fil.text()).replace(/^\uFEFF/, ""));
+    } catch {
+      return { fejl: "Filen er hverken et Excel-ark (.xlsx) eller en JSON-backup fra den gamle app." };
+    }
   }
-  if (!Array.isArray(data)) return { fejl: "Filen er ikke en JSON-backup fra den gamle app." };
+  if (!Array.isArray(data) || data.length === 0) return { fejl: "Der blev ikke fundet nogen kortaftener i filen." };
+
   const { data: svar, error } = await supabase.rpc("importer_historik", { data, erstat });
   if (error) return { fejl: error.message };
-  const r = svar as { aftener: number; runder: number; regnet_ud: number; ikke_nul: number };
+  const r = svar as { aftener: number; runder: number; regnet_ud: number; sprunget_over: number; ikke_nul: number };
   opdater();
-  return {
-    ok: `Importeret: ${r.aftener} aftener og ${r.runder} runder.${r.regnet_ud ? ` ${r.regnet_ud} runder fik point regnet ud.` : ""}${r.ikke_nul ? ` ${r.ikke_nul} runder giver ikke 0 i sum.` : ""}`,
-  };
+  const dele = [`Importeret: ${r.aftener} aftener og ${r.runder} runder.`];
+  if (r.regnet_ud) dele.push(`${r.regnet_ud} runder fik point regnet ud.`);
+  if (r.sprunget_over) dele.push(`${r.sprunget_over} runder uden spiltype blev sprunget over.`);
+  if (r.ikke_nul) dele.push(`${r.ikke_nul} runder giver ikke 0 i sum.`);
+  if (advarsler.length) dele.push(`Bemærk: ${advarsler.slice(0, 5).join(" ")}${advarsler.length > 5 ? ` (og ${advarsler.length - 5} mere)` : ""}`);
+  return { ok: dele.join(" ") };
 }
