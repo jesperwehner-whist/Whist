@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { kraevSpiller } from "@/lib/spiller";
 import { beskriv, fortegn, lægSammen, rundeFelter, spilNavn, spillere, SPILTYPER, visDato, type Runde } from "@/lib/runde";
 import { knap, knapLys, Kort, Side } from "@/components/Side";
+import { aftenensSæsonpoint } from "@/lib/stilling.mjs";
 import { afslutAften, genaabnAften, sletAften, sletRunde } from "../../actions";
 import { RundeForm } from "./RundeForm";
 
@@ -39,6 +40,7 @@ async function AftenIndhold({ params }: { params: Promise<{ id: string }> }) {
   const kanRette = !aften.afsluttet || mig.er_admin;
   const titel = aften.saeson ? `Sæson ${aften.saeson}, aften ${aften.nr}` : (aften.dato_tekst ?? "Kortaften");
   const rangering = [...spillere].sort((a, b) => total[b] - total[a]);
+  const sp = aftenensSæsonpoint(total);
 
   return (
     <Side titel={titel} tilbage={aften.afsluttet ? "/historik" : "/"}>
@@ -62,6 +64,9 @@ async function AftenIndhold({ params }: { params: Promise<{ id: string }> }) {
             >
               {fortegn(total[s])}
             </p>
+            {alle.length > 0 && (
+              <p className={`text-xs ${i === 0 ? "text-emerald-100" : "text-stone-400"}`}>{sp[s]} sp</p>
+            )}
           </div>
         ))}
       </div>

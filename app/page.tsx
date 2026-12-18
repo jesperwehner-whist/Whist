@@ -4,10 +4,10 @@ import { kraevSpiller } from "@/lib/spiller";
 import { supabaseKonfigureret } from "@/lib/supabase/env";
 import { felt, knap, knapLys, Kort, Side } from "@/components/Side";
 import { fortegn, spillere, visDato } from "@/lib/runde";
+import { sæsonstilling } from "@/lib/stilling.mjs";
 import { logUd, startAften } from "./actions";
 
 type Aften = { id: number; saeson: number | null; nr: number | null; dato: string | null; dato_tekst: string | null; vaert: string | null };
-type Stilling = { saeson: number; navn: string; point: number; aftener: number };
 
 const medalje = ["🥇", "🥈", "🥉", ""];
 
@@ -57,13 +57,21 @@ async function HjemIndhold() {
   ]);
 
   const saeson = nyeste?.saeson ?? 1;
-  const { data: stilling } = await supabase
-    .from("saeson_stilling")
-    .select("saeson, navn, point, aftener")
+  // Sæsonstilling: 4-3-2-1 sæsonpoint pr. afsluttet aften, lige = flest sejre (som i Excel-arket)
+  const { data: afsluttede } = await supabase
+    .from("aftener")
+    .select("id")
     .eq("saeson", saeson)
-    .order("point", { ascending: false })
-    .returns<Stilling[]>();
-  const aftenerISaeson = Math.max(0, ...(stilling ?? []).map((s) => s.aftener));
+    .eq("afsluttet", true)
+    .returns<{ id: number }[]>();
+  const ids = (afsluttede ?? []).map((a) => a.id);
+  const { data: ap } = ids.length
+    ? await supabase.from("aften_point").select("aften_id, navn, point").in("aften_id", ids).returns<{ aften_id: number; navn: string; point: number }[]>()
+    : { data: [] };
+  const pr = new Map<number, Record<string, number>>();
+  for (const r of ap ?? []) pr.set(r.aften_id, { ...(pr.get(r.aften_id) ?? {}), [r.navn]: r.point });
+  const stilling = ids.length ? sæsonstilling(ids.map((id) => ({ point: pr.get(id) ?? {} })), spillere) : [];
+  const aftenerISaeson = ids.length;
   const iDag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" });
 
   return (
@@ -140,13 +148,22 @@ async function HjemIndhold() {
             {aftenerISaeson} {aftenerISaeson === 1 ? "aften" : "aftener"} spillet
           </span>
         </div>
-        {stilling && stilling.length > 0 ? (
+        {stilling.length > 0 ? (
           <ol className="divide-y divide-stone-100">
-            {stilling.map((s, i) => (
+            {stilling.map((s) => (
               <li key={s.navn} className="flex items-center gap-3 py-2.5">
-                <span className="w-7 text-center text-lg">{medalje[i] || `${i + 1}.`}</span>
-                <span className={`flex-1 font-medium ${s.navn === mig.navn ? "text-emerald-800" : ""}`}>{s.navn}</span>
-                <span className={`tabular-nums font-semibold ${s.point < 0 ? "text-red-700" : ""}`}>{fortegn(s.point)}</span>
+                <span className="w-7 text-center text-lg">{medalje[s.plads - 1] || `${s.plads}.`}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block font-medium ${s.navn === mig.navn ? "text-emerald-800" : ""}`}>{s.navn}</span>
+                  <span className="block text-xs text-stone-500">
+                    {s.sejre} {s.sejre === 1 ? "sejr" : "sejre"} ·{" "}
+                    <span className={s.point < 0 ? "text-red-700" : ""}>{fortegn(s.point)} point</span>
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-xl font-semibold tabular-nums">{s.saesonpoint}</span>
+                  <span className="block text-xs text-stone-400">sæsonpoint</span>
+                </span>
               </li>
             ))}
           </ol>

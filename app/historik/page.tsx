@@ -3,17 +3,17 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { kraevSpiller } from "@/lib/spiller";
 import { fortegn, spillere, visDato } from "@/lib/runde";
+import { sæsonstilling, type StillingRaekke } from "@/lib/stilling.mjs";
 import { Kort, Side } from "@/components/Side";
 
 type Aften = { id: number; saeson: number | null; nr: number | null; dato: string | null; dato_tekst: string | null; vaert: string | null; afsluttet: boolean };
 type AftenPoint = { aften_id: number; navn: string; point: number; runder: number };
-type Stilling = { saeson: number; navn: string; point: number; aftener: number };
 
 async function HistorikIndhold() {
   const { supabase, mig } = await kraevSpiller();
   if (!mig) redirect("/");
 
-  const [{ data: aftener }, { data: point }, { data: stilling }] = await Promise.all([
+  const [{ data: aftener }, { data: point }] = await Promise.all([
     supabase
       .from("aftener")
       .select("id, saeson, nr, dato, dato_tekst, vaert, afsluttet")
@@ -21,7 +21,6 @@ async function HistorikIndhold() {
       .order("nr", { ascending: false })
       .returns<Aften[]>(),
     supabase.from("aften_point").select("aften_id, navn, point, runder").returns<AftenPoint[]>(),
-    supabase.from("saeson_stilling").select("saeson, navn, point, aftener").returns<Stilling[]>(),
   ]);
 
   const pr = new Map<number, Record<string, number>>();
@@ -31,8 +30,22 @@ async function HistorikIndhold() {
     runder.set(p.aften_id, p.runder);
   }
   const saesoner = [...new Set((aftener ?? []).map((a) => a.saeson))];
-  const altid = Object.fromEntries(spillere.map((s) => [s, 0]));
-  for (const s of stilling ?? []) altid[s.navn] = (altid[s.navn] ?? 0) + s.point;
+  // Sæsonstilling pr. sæson (4-3-2-1 sæsonpoint pr. afsluttet aften, lige = flest sejre)
+  const stillinger = new Map<number | null, StillingRaekke[]>();
+  for (const saeson of saesoner) {
+    const afsluttede = (aftener ?? []).filter((a) => a.saeson === saeson && a.afsluttet);
+    if (afsluttede.length) stillinger.set(saeson, sæsonstilling(afsluttede.map((a) => ({ point: pr.get(a.id) ?? {} })), spillere));
+  }
+  // Alle tider: point lagt sammen, sejre og vundne sæsoner (en igangværende sæson tæller ikke som vundet)
+  const nyeste = saesoner.find((x) => x !== null) ?? null;
+  const altid = Object.fromEntries(spillere.map((n) => [n, { point: 0, sejre: 0, saesoner: 0 }]));
+  for (const [saeson, st] of stillinger) {
+    for (const r of st) {
+      altid[r.navn].point += r.point;
+      altid[r.navn].sejre += r.sejre;
+    }
+    if (saeson !== nyeste && st[0]) for (const r of st.filter((x) => x.plads === 1)) altid[r.navn].saesoner += 1;
+  }
 
   return (
     <Side titel="Historik" tilbage="/">
@@ -41,30 +54,39 @@ async function HistorikIndhold() {
           <h2 className="mb-2 text-lg font-semibold">Alle tider</h2>
           <ol className="divide-y divide-stone-100">
             {[...spillere]
-              .sort((a, b) => altid[b] - altid[a])
-              .map((s, i) => (
-                <li key={s} className="flex justify-between py-2">
-                  <span>
-                    {i + 1}. {s}
+              .sort((a, b) => altid[b].point - altid[a].point)
+              .map((n, i) => (
+                <li key={n} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block">
+                      {i + 1}. {n}
+                    </span>
+                    <span className="block text-xs text-stone-500">
+                      {altid[n].saesoner} {altid[n].saesoner === 1 ? "sæson" : "sæsoner"} vundet · {altid[n].sejre} aftener vundet
+                    </span>
                   </span>
-                  <span className={`font-semibold tabular-nums ${altid[s] < 0 ? "text-red-700" : ""}`}>{fortegn(altid[s])}</span>
+                  <span className={`font-semibold tabular-nums ${altid[n].point < 0 ? "text-red-700" : ""}`}>
+                    {fortegn(altid[n].point)}
+                  </span>
                 </li>
               ))}
           </ol>
         </Kort>
 
         {saesoner.map((saeson) => {
-          const st = (stilling ?? []).filter((s) => s.saeson === saeson).sort((a, b) => b.point - a.point);
+          const st = stillinger.get(saeson) ?? [];
           const liste = (aftener ?? []).filter((a) => a.saeson === saeson);
           return (
             <Kort key={saeson ?? "uden"}>
               <h2 className="text-lg font-semibold">{saeson ? `Sæson ${saeson}` : "Uden sæson"}</h2>
               {st.length > 0 && (
                 <p className="mt-1 text-sm text-stone-600">
-                  {st.map((s, i) => (
+                  {st.map((s) => (
                     <span key={s.navn} className="mr-3 inline-block">
-                      {i === 0 && "🏆 "}
-                      {s.navn} <span className={`tabular-nums ${s.point < 0 ? "text-red-700" : ""}`}>{fortegn(s.point)}</span>
+                      {s.plads === 1 && "🏆 "}
+                      {s.navn} <strong className="tabular-nums">{s.saesonpoint}</strong>
+                      <span className="text-stone-400"> sp · {s.sejre}v · </span>
+                      <span className={`tabular-nums ${s.point < 0 ? "text-red-700" : ""}`}>{fortegn(s.point)}</span>
                     </span>
                   ))}
                 </p>
