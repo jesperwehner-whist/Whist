@@ -14,9 +14,13 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
     steps:
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Installér Supabase CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R supabase/cli --pattern 'supabase_linux_amd64.tar.gz' -O /tmp/supabase.tar.gz
+          sudo tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase
+          supabase --version
       - name: Forespørgsel mod databasen og API'et
         shell: bash
         run: |
