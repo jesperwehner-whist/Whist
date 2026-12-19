@@ -1,12 +1,10 @@
-## Forbindelsestjek 2026-12-19T07:30:10Z – commit 85e5c4c
+## Forbindelsestjek 2026-12-19T07:32:40Z – commit 401f7f8
 secret SUPABASE_ACCESS_TOKEN: sat
 secret SUPABASE_DB_PASSWORD: sat
 secret SUPABASE_PROJECT_ID: sat
-Target: project oqzgtqxwovagkzprycre
+Target: project Whist (oqzgtqxwovagkzprycre) · production
 Finished supabase link.
 ### Migrationer (lokalt / i databasen)
-Warning: --linked is deprecated and will be removed in v4. Use --remote instead
-Target: project Whist (oqzgtqxwovagkzprycre) · production
-IPv6 is not supported on your current network
-Run supabase link --project-ref oqzgtqxwovagkzprycre to setup IPv4 connection.
+--db-url cannot be empty.
+Pass a connection string as --remote=<db-url>.
 RESULTAT: FEJL
