@@ -1,26 +1,17 @@
-## Forbindelsestjek 2026-12-19T07:34:35Z – commit df588b6
+## Database-kørsel 2026-12-19T07:42:53Z – commit 9718108
 secret SUPABASE_ACCESS_TOKEN: sat
 secret SUPABASE_DB_PASSWORD: sat
 secret SUPABASE_PROJECT_ID: sat
-Target: project oqzgtqxwovagkzprycre
-Finished supabase link.
 region: eu-west-1
 ::add-mask::[skjult]
 database: ikke via aws-0-eu-west-1 (psql: error: connection to server at "aws-0-eu-west-1.pooler.supabase.com" (108.128.216.176), port 5432 failed: FATAL:  (ENOTFOUND) tenant/user postgres.oqzgtqx)
 ::add-mask::[skjult]
 database: forbundet via aws-1-eu-west-1 (IPv4)
-### Migrationer (lokalt / i databasen)
 Warning: --db-url is deprecated and will be removed in v4. Use --remote=<db-url> instead, or --remote=oqzgtqxwovagkzprycre with an access token set
 Target: custom Postgres (aws-1-eu-west-1.pooler.supabase.com:5432)
-
-  
-   Local            | Remote | Time (UTC)            
-  ------------------|--------|-----------------------
-   `20261218230000` | ` `    | `2026-12-18 23:00:00` 
-   `20261218230100` | ` `    | `2026-12-18 23:01:00` 
-   `20261218230200` | ` `    | `2026-12-18 23:02:00` 
-
-### Den gamle apps tabel
-jq: error (at <stdin>:0): Cannot iterate over null (null)
-kunne ikke læse sessions
+Confirmed by --yes: Apply 3 migrations on custom Postgres (aws-1-eu-west-1.pooler.supabase.com:5432)
+Applying migration 20261218230000_whist_grundlag.sql...
+Applying migration 20261218230100_whist_point.sql...
+Applying migration 20261218230200_whist_import.sql...
+Finished supabase db push.
 RESULTAT: OK
