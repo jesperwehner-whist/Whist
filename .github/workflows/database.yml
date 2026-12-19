@@ -1,11 +1,11 @@
 name: Database
-# (kørsel 6. dec)
 
 # Fører databaseændringer (supabase/migrations) ind i Supabase,
-# når de lander på main. Kan også startes manuelt under fanen Actions.
+# når de lander på main eller redesign (så den nye app kan testes før release).
+# Kan også startes manuelt under fanen Actions.
 on:
   push:
-    branches: [main]
+    branches: [main, redesign]
     paths: ['supabase/migrations/**', '.github/workflows/database.yml']
   workflow_dispatch:
 

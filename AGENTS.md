@@ -22,6 +22,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Alt i appen er på dansk.
 - Pointreglerne står ét sted: `lib/point.mjs` (appen) og `beregn_point` i databasen. De to skal altid regne ens – `npm test` tjekker det. Ret aldrig den ene uden den anden.
 - Alle runder skal give 0 i sum. Importerede point er facit og ændres ikke; kun registreringen (makker, melding, spiltype) må rettes, og kun efter Jespers godkendelse.
-- Databaseændringer laves kun som filer i `supabase/migrations/`. GitHub Actions (`database.yml`) fører dem ind i Supabase; loggen ligger på branch `ci-logs`.
+- Databaseændringer laves kun som filer i `supabase/migrations/`. GitHub Actions (`database.yml`) fører dem ind i Supabase ved push til `main` eller `redesign`; loggen ligger på branch `ci-logs` (`database-seneste.txt`).
+- En migration, der er kørt ind, må aldrig rettes. Ændringer laves som en ny fil med et senere tidsstempel.
 - Ingen hemmeligheder i koden eller i git. Kun den offentlige Supabase-adresse og publishable key må bruges i browseren.
 - Den gamle app ligger i `gammel-app/` til den nye er taget i brug.
