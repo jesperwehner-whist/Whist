@@ -27,6 +27,11 @@ jobs:
           sudo tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase
           supabase --version
 
+      - name: Find databaseforbindelse (IPv4)
+        id: db
+        continue-on-error: true
+        run: .github/scripts/db-url.sh 2>&1 | tee /tmp/db.txt
+
       - name: Tjek (kun læsning)
         id: tjek
         shell: bash
@@ -38,8 +43,9 @@ jobs:
               if [ -n "${!v}" ]; then echo "secret $v: sat"; else echo "secret $v: MANGLER"; fi
             done
             supabase link --project-ref "$SUPABASE_PROJECT_ID" 2>&1
+            cat /tmp/db.txt 2>/dev/null || true
             echo "### Migrationer (lokalt / i databasen)"
-            supabase migration list --linked 2>&1
+            supabase migration list --db-url "$DB_URL" 2>&1
             echo "### Den gamle apps tabel"
             KEY=$(supabase projects api-keys --project-ref "$SUPABASE_PROJECT_ID" -o json 2>/dev/null \
               | jq -r '[.[] | select(.type == "publishable" or .name == "anon")][0].api_key')
@@ -56,7 +62,7 @@ jobs:
         run: |
           [ -f /tmp/log.txt ] || echo "Ingen log – trinnet startede ikke." > /tmp/log.txt
           if [ "${{ steps.tjek.outcome }}" != "success" ]; then echo "RESULTAT: FEJL" >> /tmp/log.txt; fi
-          sed -i -E 's/(sbp_|sb_secret_|sb_publishable_|eyJ)[A-Za-z0-9._-]+/[skjult]/g' /tmp/log.txt
+          sed -i -E 's/(sbp_|sb_secret_|sb_publishable_|eyJ)[A-Za-z0-9._-]+/[skjult]/g; s#postgresql://[^ ]+#[skjult]#g' /tmp/log.txt
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git fetch origin ci-logs --depth=1 && git checkout ci-logs || git checkout --orphan ci-logs

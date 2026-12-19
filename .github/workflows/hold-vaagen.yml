@@ -21,12 +21,13 @@ jobs:
           gh release download -R supabase/cli --pattern 'supabase_linux_amd64.tar.gz' -O /tmp/supabase.tar.gz
           sudo tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase
           supabase --version
+      - uses: actions/checkout@v4
+      - name: Find databaseforbindelse (IPv4)
+        run: .github/scripts/db-url.sh
       - name: Forespørgsel mod databasen og API'et
         shell: bash
         run: |
-          mkdir -p /tmp/p && cd /tmp/p && supabase init --force >/dev/null 2>&1 || true
-          supabase link --project-ref "$SUPABASE_PROJECT_ID" >/dev/null 2>&1
-          supabase inspect db table-stats --linked >/dev/null 2>&1 && echo "database: svarede"
+          psql "$DB_URL" -tAc "select count(*) from public.spillere" >/dev/null && echo "database: svarede"
           KEY=$(supabase projects api-keys --project-ref "$SUPABASE_PROJECT_ID" -o json 2>/dev/null \
             | jq -r '[.[] | select(.type == "publishable" or .name == "anon")][0].api_key')
           code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/rest/v1/spillere?select=navn&limit=1" \

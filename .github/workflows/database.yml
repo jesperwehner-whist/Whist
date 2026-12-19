@@ -34,6 +34,9 @@ jobs:
           sudo tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase
           supabase --version
 
+      - name: Find databaseforbindelse (IPv4)
+        run: .github/scripts/db-url.sh 2>&1 | tee /tmp/db.txt
+
       - name: Forbind og før ændringer ind
         id: push
         shell: bash
@@ -44,8 +47,8 @@ jobs:
             for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
               if [ -n "${!v}" ]; then echo "secret $v: sat"; else echo "secret $v: MANGLER"; fi
             done
-            supabase link --project-ref "$SUPABASE_PROJECT_ID" 2>&1
-            supabase db push --remote --include-all --yes 2>&1
+            cat /tmp/db.txt
+            supabase db push --db-url "$DB_URL" --include-all --yes 2>&1
             echo "RESULTAT: OK"
           } | tee /tmp/db-log.txt
 
@@ -56,7 +59,7 @@ jobs:
           [ -f /tmp/db-log.txt ] || echo "Ingen log – trinnet startede ikke." > /tmp/db-log.txt
           if [ "${{ steps.push.outcome }}" != "success" ]; then echo "RESULTAT: FEJL" >> /tmp/db-log.txt; fi
           # Fjern alt der ligner nøgler, for en sikkerheds skyld
-          sed -i -E 's/(sbp_|sb_secret_|eyJ)[A-Za-z0-9._-]+/[skjult]/g' /tmp/db-log.txt
+          sed -i -E 's/(sbp_|sb_secret_|sb_publishable_|eyJ)[A-Za-z0-9._-]+/[skjult]/g; s#postgresql://[^ ]+#[skjult]#g' /tmp/db-log.txt
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git fetch origin ci-logs --depth=1 && git checkout ci-logs || git checkout --orphan ci-logs
