@@ -68,7 +68,7 @@ export default function Login() {
       setFejl(
         error.status === 429
           ? "Der er sendt for mange mails lige nu. Vent lidt, og prøv igen."
-          : "Mailen kunne ikke sendes. Tjek adressen, og prøv igen.",
+          : `Mailen kunne ikke sendes. Tjek adressen, og prøv igen. (Supabase: ${error.message})`,
       );
       return;
     }
