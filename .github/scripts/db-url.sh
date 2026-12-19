@@ -3,7 +3,9 @@
 # Bruger projektets region (læses med access token) og database-adgangskoden.
 # Skriver DB_URL til $GITHUB_ENV – adressen vises aldrig i loggen.
 set -euo pipefail
-REGION=$(supabase projects list -o json 2>/dev/null | jq -r --arg ref "$SUPABASE_PROJECT_ID" '.[] | select(.id == $ref or .ref == $ref) | .region' | head -1)
+# Projektets region via Management API (kræver kun læseadgang til Project settings)
+REGION=$(curl -s "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID" \
+  -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.region // empty' 2>/dev/null || true)
 if [ -z "$REGION" ] || [ "$REGION" = "null" ]; then
   echo "Kunne ikke læse projektets region – bruger eu-west-1."
   REGION="eu-west-1"
