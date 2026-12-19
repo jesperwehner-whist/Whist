@@ -1,7 +1,12 @@
-## Forbindelsestjek 2026-12-18T22:40:49Z – commit 9b189b4
-secret SUPABASE_ACCESS_TOKEN: MANGLER
-secret SUPABASE_DB_PASSWORD: MANGLER
-secret SUPABASE_PROJECT_ID: MANGLER
-Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable.
-Try rerunning the command with --debug to troubleshoot the error.
+## Forbindelsestjek 2026-12-19T07:30:10Z – commit 85e5c4c
+secret SUPABASE_ACCESS_TOKEN: sat
+secret SUPABASE_DB_PASSWORD: sat
+secret SUPABASE_PROJECT_ID: sat
+Target: project oqzgtqxwovagkzprycre
+Finished supabase link.
+### Migrationer (lokalt / i databasen)
+Warning: --linked is deprecated and will be removed in v4. Use --remote instead
+Target: project Whist (oqzgtqxwovagkzprycre) · production
+IPv6 is not supported on your current network
+Run supabase link --project-ref oqzgtqxwovagkzprycre to setup IPv4 connection.
 RESULTAT: FEJL
