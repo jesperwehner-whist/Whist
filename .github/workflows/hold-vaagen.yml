@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '17 4 */3 * *'
   workflow_dispatch:
+  # Kan også startes ved at ændre filen .github/hold-vaagen (virker fra alle grene)
+  push:
+    paths: ['.github/hold-vaagen']
 
 jobs:
   prik:
@@ -13,6 +16,8 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      # Offentlig nøgle (samme som appen bruger i browseren) – ikke hemmelig
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_k5G52_w4_s9DvAYsHwn18Q_Mg-67lVx
     steps:
       - name: Installér Supabase CLI
         env:
@@ -28,8 +33,9 @@ jobs:
         shell: bash
         run: |
           psql "$DB_URL" -tAc "select count(*) from public.spillere" >/dev/null && echo "database: svarede"
-          KEY=$(supabase projects api-keys --project-ref "$SUPABASE_PROJECT_ID" -o json 2>/dev/null \
-            | jq -r '[.[] | select(.type == "publishable" or .name == "anon")][0].api_key')
-          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/rest/v1/spillere?select=navn&limit=1" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
-          echo "api: $code"
+          KEY="$SUPABASE_PUBLISHABLE_KEY"
+          for sti in "rest/v1/spillere?select=navn&limit=1" "auth/v1/health"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/$sti" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+            echo "api $sti: $code"
+          done
