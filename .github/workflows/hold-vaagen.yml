@@ -1,0 +1,41 @@
+name: Hold databasen vågen
+# Gratis Supabase-projekter sættes på pause efter en uge uden brug.
+# Der kan gå længere mellem kortaftenerne, så databasen "prikkes" hver tredje dag.
+on:
+  schedule:
+    - cron: '17 4 */3 * *'
+  workflow_dispatch:
+  # Kan også startes ved at ændre filen .github/hold-vaagen (virker fra alle grene)
+  push:
+    paths: ['.github/hold-vaagen']
+
+jobs:
+  prik:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      # Offentlig nøgle (samme som appen bruger i browseren) – ikke hemmelig
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_k5G52_w4_s9DvAYsHwn18Q_Mg-67lVx
+    steps:
+      - name: Installér Supabase CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R supabase/cli --pattern 'supabase_linux_amd64.tar.gz' -O /tmp/supabase.tar.gz
+          sudo tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase
+          supabase --version
+      - uses: actions/checkout@v4
+      - name: Find databaseforbindelse (IPv4)
+        run: .github/scripts/db-url.sh
+      - name: Forespørgsel mod databasen og API'et
+        shell: bash
+        run: |
+          psql "$DB_URL" -tAc "select count(*) from public.spillere" >/dev/null && echo "database: svarede"
+          KEY="$SUPABASE_PUBLISHABLE_KEY"
+          for sti in "rest/v1/spillere?select=navn&limit=1" "auth/v1/health"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/$sti" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+            echo "api $sti: $code"
+          done
