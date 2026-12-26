@@ -1,0 +1,37 @@
+name: Import – lav nøgle (engangskørsel)
+# Laver et nøglepar til en krypteret import. Den hemmelige nøgle gemmes kun i
+# GitHubs cache for dette repo (kan ikke hentes udefra). Den offentlige nøgle lægges i ci-logs.
+on:
+  push:
+    branches: [redesign]
+    paths: ['.github/workflows/import-noegle.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  noegle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lav nøglepar
+        run: |
+          mkdir -p ~/import-noegle
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out ~/import-noegle/privat.pem 2>/dev/null
+          openssl pkey -in ~/import-noegle/privat.pem -pubout -out /tmp/offentlig.pem
+          echo "offentlig nøgle lavet"
+      - uses: actions/cache/save@v4
+        with:
+          path: ~/import-noegle
+          key: whist-import-noegle-${{ github.run_id }}
+      - name: Læg offentlig nøgle i ci-logs
+        run: |
+          git init -q /tmp/logs && cd /tmp/logs
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q origin ci-logs --depth=1 && git checkout -q ci-logs
+          cp /tmp/offentlig.pem import-noegle.pub
+          echo "whist-import-noegle-${{ github.run_id }}" > import-noegle.txt
+          git add import-noegle.pub import-noegle.txt
+          git commit -qm "Offentlig importnøgle ${{ github.run_id }}"
+          git push -q origin ci-logs
