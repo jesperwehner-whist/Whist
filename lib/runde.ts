@@ -70,7 +70,14 @@ export function lægSammen(runder: { point: Point }[]) {
   return sum;
 }
 
-export const fortegn = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+/** Heltal med punktum som tusindtalsseparator: 1234 → "1.234". */
+export const tal = (n: number) => {
+  const t = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return n < 0 ? `-${t}` : t;
+};
+
+/** Som tal(), men med + foran positive tal. */
+export const fortegn = (n: number) => (n > 0 ? `+${tal(n)}` : tal(n));
 
 export function visDato(dato: string | null, tekst?: string | null) {
   if (!dato) return tekst ?? "";

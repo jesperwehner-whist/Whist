@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { kraevSpiller } from "@/lib/spiller";
-import { erSol, udregn, type Spiltype } from "@/lib/runde";
+import { erSol, tal, udregn, type Spiltype } from "@/lib/runde";
 import { SPILLERE as spillere } from "@/lib/point.mjs";
 import { læsExcel } from "@/lib/excel.mjs";
 
@@ -187,10 +187,10 @@ export async function importerFil(formData: FormData): Promise<Svar> {
   if (error) return { fejl: error.message };
   const r = svar as { aftener: number; runder: number; regnet_ud: number; sprunget_over: number; ikke_nul: number };
   opdater();
-  const dele = [`Importeret: ${r.aftener} aftener og ${r.runder} runder.`];
-  if (r.regnet_ud) dele.push(`${r.regnet_ud} runder fik point regnet ud.`);
-  if (r.sprunget_over) dele.push(`${r.sprunget_over} runder uden spiltype blev sprunget over.`);
-  if (r.ikke_nul) dele.push(`${r.ikke_nul} runder giver ikke 0 i sum.`);
+  const dele = [`Importeret: ${tal(r.aftener)} aftener og ${tal(r.runder)} runder.`];
+  if (r.regnet_ud) dele.push(`${tal(r.regnet_ud)} runder fik point regnet ud.`);
+  if (r.sprunget_over) dele.push(`${tal(r.sprunget_over)} runder uden spiltype blev sprunget over.`);
+  if (r.ikke_nul) dele.push(`${tal(r.ikke_nul)} runder giver ikke 0 i sum.`);
   if (advarsler.length) dele.push(`Bemærk: ${advarsler.slice(0, 5).join(" ")}${advarsler.length > 5 ? ` (og ${advarsler.length - 5} mere)` : ""}`);
   return { ok: dele.join(" ") };
 }
