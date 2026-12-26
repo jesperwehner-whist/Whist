@@ -1,0 +1,11 @@
+## Import 2026-12-26T06:18:59Z – commit 5a3758b
+resultat: {"aftener" : 80, "runder" : 1841, "regnet_ud" : 0, "sprunget_over" : 0, "ikke_nul" : 0}
+aftener i alt: 80
+importerede runder: 1841
+sum af alle point (skal være 0): 0
+sæson 11, point i alt:
+Wehner 880
+Kirk 740
+Peter -780
+Bjørn -840
+RESULTAT: OK
