@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import ExcelJS from "exceljs";
 import { PGlite } from "@electric-sql/pglite";
-import { læsExcel, læsMelding } from "../lib/excel.mjs";
+import { læsDato, læsExcel, læsMelding } from "../lib/excel.mjs";
 
 const HOVED = ["Spil", "Arena", "Dato", "Sæson", "Aften", "Melding", "Melder", "Makker", "Gået Hjem", "Bjørn", "Kirk", "Peter", "Wehner", "Akk_Bjørn", "Akk_Kirk", "Akk_Peter", "Akk_Wehner"];
 
@@ -86,8 +86,33 @@ test("arket læses og importeres med vært, dato og point uændret", async () =>
   ]);
 });
 
+test("datoer i arket forstås, også når de er skrevet som tekst", () => {
+  assert.equal(læsDato(new Date(Date.UTC(2026, 3, 8))), "2026-04-08");
+  assert.equal(læsDato("08.04.2026"), "2026-04-08");
+  assert.equal(læsDato("8.4.2026"), "2026-04-08");
+  assert.equal(læsDato("8/4-2026"), "2026-04-08");
+  assert.equal(læsDato("2026-04-08"), "2026-04-08");
+  assert.equal(læsDato("8. april 2026"), "2026-04-08");
+  assert.equal(læsDato("8. apr. 2026"), "2026-04-08");
+  assert.equal(læsDato("31.02.2026"), "");
+  assert.equal(læsDato(null), "");
+  assert.equal(læsDato("Sæson 9, aften 2"), "");
+});
+
 test("et ark uden fanen Historik afvises med en forklaring", async () => {
   const wb = new ExcelJS.Workbook();
   wb.addWorksheet("Ark1");
   await assert.rejects(læsExcel(await wb.xlsx.writeBuffer()), /Historik/);
+});
+
+test("fanen findes ud fra kolonnerne, også når den ikke hedder Historik", async () => {
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet("Seneste aften").addRow(["Peter 11,7"]);
+  const ws = wb.addWorksheet("Samlet statistik");
+  ws.addRow([null, ...HOVED.slice(1)]);
+  ws.addRow([1, "Peter", new Date(Date.UTC(2026, 3, 8)), 11, 7, "9 Alm", "Kirk", "Bjørn", "Ja", 60, 60, -60, -60]);
+  const { aftener, fane } = await læsExcel(await wb.xlsx.writeBuffer());
+  assert.equal(fane, "Samlet statistik");
+  assert.equal(aftener.length, 1);
+  assert.deepEqual(aftener[0].rounds[0].points, { Peter: "-60", Bjørn: "60", Kirk: "60", Wehner: "-60" });
 });
