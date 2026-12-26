@@ -1,0 +1,69 @@
+name: Import – historik (engangskørsel)
+# Låser den krypterede historik (.github/import) op med nøglen fra GitHubs cache
+# og importerer den i databasen. Filerne slettes fra repoet bagefter.
+on:
+  push:
+    branches: [redesign]
+    paths: ['.github/import/**']
+
+permissions:
+  contents: write
+
+jobs:
+  importer:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: noegle
+        with:
+          path: ~/import-noegle
+          key: whist-import-noegle-51908092620
+          fail-on-cache-miss: true
+      - name: Installér Supabase CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R supabase/cli --pattern 'supabase_linux_amd64.tar.gz' -O /tmp/supabase.tar.gz
+          sudo tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase
+      - name: Find databaseforbindelse (IPv4)
+        run: .github/scripts/db-url.sh
+      - name: Lås op og importér
+        id: imp
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl pkeyutl -decrypt -inkey ~/import-noegle/privat.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in .github/import/noegle.enc -out /tmp/aes.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/tmp/aes.txt -in .github/import/data.enc | gunzip > /tmp/import.json
+          { printf 'select public.importer_historik($json$'; cat /tmp/import.json; printf '$json$::jsonb, true);\n'; } > /tmp/import.sql
+          {
+            echo "## Import $(date -u +%Y-%m-%dT%H:%M:%SZ) – commit ${GITHUB_SHA::7}"
+            echo -n "resultat: "
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -tA -f /tmp/import.sql
+            echo -n "aftener i alt: "; psql "$DB_URL" -tAc "select count(*) from aftener"
+            echo -n "importerede runder: "; psql "$DB_URL" -tAc "select count(*) from runder where importeret"
+            echo -n "sum af alle point (skal være 0): "; psql "$DB_URL" -tAc "select coalesce(sum(point),0) from aften_point"
+            echo "sæson 11, point i alt:"; psql "$DB_URL" -tAc "select navn || ' ' || point from saeson_stilling where saeson = 11 order by point desc"
+            echo "RESULTAT: OK"
+          } 2>&1 | sed -E 's#postgresql://[^ ]+#[skjult]#g' | tee /tmp/log.txt
+          rm -f /tmp/import.json /tmp/import.sql /tmp/aes.txt
+      - name: Gem log til branch ci-logs
+        if: always()
+        shell: bash
+        run: |
+          [ -f /tmp/log.txt ] || echo "Ingen log." > /tmp/log.txt
+          if [ "${{ steps.imp.outcome }}" != "success" ]; then echo "RESULTAT: FEJL" >> /tmp/log.txt; fi
+          git init -q /tmp/logs && cd /tmp/logs
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q origin ci-logs --depth=1 && git checkout -q ci-logs
+          cp /tmp/log.txt import-seneste.txt
+          git add import-seneste.txt
+          git commit -qm "Import ${GITHUB_SHA::7}" || true
+          git push -q origin ci-logs
