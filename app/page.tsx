@@ -82,13 +82,36 @@ async function HjemIndhold() {
     ? sæsonstilling(ids.map((id) => ({ point: pr.get(id) ?? {}, meldinger: md.get(id) ?? {} })), spillere)
     : [];
   const aftenerISaeson = ids.length;
+
+  // Samlet: point lagt sammen over alle afsluttede aftener i alle sæsoner
+  const { data: alleSaesoner } = await supabase
+    .from("saeson_stilling")
+    .select("navn, point")
+    .returns<{ navn: string; point: number }[]>();
+  const sum = Object.fromEntries(spillere.map((n) => [n, 0]));
+  for (const r of alleSaesoner ?? []) if (r.navn in sum) sum[r.navn] += r.point;
+  const samlet = spillere.map((navn) => ({ navn, point: sum[navn] })).sort((a, b) => b.point - a.point);
   const iDag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" });
 
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-5 pb-16 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <header className="mb-5">
-        <p className="text-sm text-stone-500">♠ ♥ ♣ ♦</p>
-        <h1 className="text-2xl font-semibold">Hej {mig.navn}</h1>
+      <header className="mb-5 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-stone-500">♠ ♥ ♣ ♦</p>
+          <h1 className="text-2xl font-semibold">Hej {mig.navn}</h1>
+        </div>
+        <Link
+          href="/spillere"
+          aria-label="Spillere og indstillinger"
+          title="Spillere og indstillinger"
+          className="-mr-2 rounded-full p-2 text-stone-500 active:bg-stone-200"
+        >
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {/* Tandhjul (Feather Icons, MIT) */}
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </Link>
       </header>
 
       {aaben ? (
@@ -188,20 +211,37 @@ async function HjemIndhold() {
         )}
       </Kort>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <Link href="/historik" className="block">
-          <Kort className="h-full">
+      <Kort className="mt-4">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-lg font-semibold">Samlet</h2>
+          <span className="text-sm text-stone-500">point i alle sæsoner</span>
+        </div>
+        {samlet.some((s) => s.point !== 0) ? (
+          <ol className="divide-y divide-stone-100">
+            {samlet.map((s, i) => (
+              <li key={s.navn} className="flex items-center gap-3 py-2.5">
+                <span className="w-7 text-center text-sm text-stone-400">{i + 1}.</span>
+                <span className={`flex-1 font-medium ${s.navn === mig.navn ? "text-emerald-800" : ""}`}>{s.navn}</span>
+                <span className={`text-lg font-semibold tabular-nums ${s.point < 0 ? "text-red-700" : ""}`}>
+                  {fortegn(s.point)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-stone-500">Ingen afsluttede aftener endnu.</p>
+        )}
+      </Kort>
+
+      <Link href="/historik" className="mt-4 block">
+        <Kort className="flex items-center justify-between">
+          <span>
             <span className="block text-lg font-semibold">📜 Historik</span>
-            <span className="text-sm text-stone-500">Alle sæsoner</span>
-          </Kort>
-        </Link>
-        <Link href="/spillere" className="block">
-          <Kort className="h-full">
-            <span className="block text-lg font-semibold">👥 Spillere</span>
-            <span className="text-sm text-stone-500">{spillere.length} spillere og login</span>
-          </Kort>
-        </Link>
-      </div>
+            <span className="text-sm text-stone-500">Alle sæsoner og aftener</span>
+          </span>
+          <span className="text-stone-400">›</span>
+        </Kort>
+      </Link>
 
       <form action={logUd} className="mt-8 text-center">
         <button className="text-sm text-stone-400 underline">Log ud</button>
