@@ -129,23 +129,29 @@ async function HjemIndhold() {
                 />
               </label>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="mb-1 block text-sm text-stone-600">Dato</span>
-                <input name="dato" type="date" defaultValue={iDag} className={felt} />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-sm text-stone-600">Vært</span>
-                <select name="vaert" defaultValue="" className={felt}>
-                  <option value="">–</option>
-                  {spillere.map((s) => (
-                    <option key={s} value={s}>
+            <label className="block">
+              <span className="mb-1 block text-sm text-stone-600">Dato</span>
+              {/* iPhones datofelt er bredere end andre felter: appearance-none og min-w-0 holder det inden for kortet */}
+              <input
+                name="dato"
+                type="date"
+                defaultValue={iDag}
+                className={`${felt} block min-w-0 appearance-none bg-white text-left`}
+              />
+            </label>
+            <fieldset>
+              <legend className="mb-1 block text-sm text-stone-600">Vært</legend>
+              <div className="grid grid-cols-4 gap-2">
+                {spillere.map((s) => (
+                  <label key={s} className="block">
+                    <input type="radio" name="vaert" value={s} className="peer sr-only" />
+                    <span className="block cursor-pointer rounded-xl bg-stone-100 px-0.5 py-2.5 text-center text-[15px] font-medium text-stone-800 peer-checked:bg-emerald-800 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-700">
                       {s}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <button className={knap}>Start aftenen</button>
           </form>
         </Kort>
