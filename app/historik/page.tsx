@@ -75,52 +75,82 @@ async function HistorikIndhold() {
           </ol>
         </Kort>
 
-        {saesoner.map((saeson) => {
+        {saesoner.map((saeson, nr) => {
           const st = stillinger.get(saeson) ?? [];
           const liste = (aftener ?? []).filter((a) => a.saeson === saeson);
           return (
             <Kort key={saeson ?? "uden"}>
-              <h2 className="text-lg font-semibold">{saeson ? `Sæson ${saeson}` : "Uden sæson"}</h2>
+              <div className="mb-2 flex items-baseline justify-between">
+                <h2 className="text-lg font-semibold">{saeson ? `Sæson ${saeson}` : "Uden sæson"}</h2>
+                <span className="text-sm text-stone-500">
+                  {liste.length} {liste.length === 1 ? "aften" : "aftener"}
+                </span>
+              </div>
+
               {st.length > 0 && (
-                <p className="mt-1 text-sm text-stone-600">
-                  {st.map((s) => (
-                    <span key={s.navn} className="mr-3 inline-block">
-                      {s.plads === 1 && "🏆 "}
-                      {s.navn} <strong className="tabular-nums">{s.saesonpoint}</strong>
-                      <span className="text-stone-400"> sp · {s.sejre}v · </span>
-                      <span className={`tabular-nums ${s.point < 0 ? "text-red-700" : ""}`}>{fortegn(s.point)}</span>
-                    </span>
-                  ))}
-                </p>
+                <table className="w-full text-sm tabular-nums">
+                  <thead>
+                    <tr className="text-xs text-stone-400">
+                      <th className="w-7 pb-1 text-left font-normal" />
+                      <th className="pb-1 text-left font-normal">Spiller</th>
+                      <th className="pb-1 text-right font-normal">Sæsonpoint</th>
+                      <th className="pb-1 text-right font-normal">Sejre</th>
+                      <th className="pb-1 text-right font-normal">Point</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {st.map((r) => (
+                      <tr key={r.navn}>
+                        <td className="py-1.5 text-center">{r.plads === 1 ? "🏆" : <span className="text-stone-400">{r.plads}.</span>}</td>
+                        <td className="py-1.5 font-medium">{r.navn}</td>
+                        <td className="py-1.5 text-right text-base font-semibold">{r.saesonpoint}</td>
+                        <td className="py-1.5 text-right text-stone-600">{r.sejre}</td>
+                        <td className={`py-1.5 text-right ${r.point < 0 ? "text-red-700" : "text-stone-600"}`}>{fortegn(r.point)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               )}
-              <ul className="mt-3 divide-y divide-stone-100">
-                {liste.map((a) => {
-                  const p = pr.get(a.id) ?? {};
-                  const vinder = [...spillere].sort((x, y) => (p[y] ?? 0) - (p[x] ?? 0))[0];
-                  return (
-                    <li key={a.id}>
-                      <Link href={`/aften/${a.id}`} className="flex items-center justify-between gap-3 py-2.5">
-                        <span className="min-w-0">
-                          <span className="block font-medium">
-                            {a.nr ? `Aften ${a.nr}` : "Aften"}
-                            {!a.afsluttet && <span className="ml-2 text-sm text-emerald-700">i gang</span>}
+
+              <details className="group mt-3 border-t border-stone-100 pt-2" open={nr === 0}>
+                <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-medium text-emerald-800">
+                  <span>Aftenerne</span>
+                  <span className="transition group-open:rotate-90">›</span>
+                </summary>
+                <ul className="divide-y divide-stone-100">
+                  {liste.map((a) => {
+                    const p = pr.get(a.id) ?? {};
+                    const m = md.get(a.id) ?? {};
+                    const vinder = [...spillere].sort((x, y) => (p[y] ?? 0) - (p[x] ?? 0) || (m[y] ?? 0) - (m[x] ?? 0))[0];
+                    return (
+                      <li key={a.id}>
+                        <Link href={`/aften/${a.id}`} className="flex items-center justify-between gap-3 py-2.5">
+                          <span className="min-w-0">
+                            <span className="block font-medium">
+                              {a.nr ? `Aften ${a.nr}` : "Aften"}
+                              {!a.afsluttet && <span className="ml-2 text-sm text-emerald-700">i gang</span>}
+                            </span>
+                            <span className="block truncate text-sm text-stone-500">
+                              {[
+                                visDato(a.dato, a.dato_tekst?.startsWith("Sæson") ? null : a.dato_tekst),
+                                a.vaert ? `hos ${a.vaert}` : "",
+                                runder.get(a.id) ? `${runder.get(a.id)} runder` : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
                           </span>
-                          <span className="block truncate text-sm text-stone-500">
-                            {visDato(a.dato, a.dato_tekst?.startsWith("Sæson") ? null : a.dato_tekst)}
-                            {a.vaert ? ` · hos ${a.vaert}` : ""}
-                            {runder.get(a.id) ? ` · ${runder.get(a.id)} runder` : ""}
-                          </span>
-                        </span>
-                        {pr.has(a.id) && (
-                          <span className="shrink-0 text-sm text-stone-600">
-                            {vinder} {fortegn(p[vinder] ?? 0)} ›
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+                          {pr.has(a.id) && (
+                            <span className="shrink-0 text-sm text-stone-600">
+                              {vinder} {fortegn(p[vinder] ?? 0)} ›
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
             </Kort>
           );
         })}
